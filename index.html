@@ -2820,7 +2820,7 @@ main #upload .setting-check-summary {
   <script>
   (function () {
     "use strict";
-    const BUILD = "UI v124 | Build 2026.11.30";
+    const BUILD = "UI v125 | Build 2026.11.30";
     const AUTH_KEY = "relayChecker.authSession.v1";
     let busyUntil = 0;
 
@@ -6491,6 +6491,8 @@ let resultSortState = { key: null, direction: null };
 let activeFilterKey = null;
 let activeFilterValues = [];
 let activeFilterSearch = "";
+let activeFilterSelectedValues = new Set();
+let activeFilterCounts = new Map();
 
 function getParsedOrderMap() {
   const map = new Map();
@@ -6610,7 +6612,7 @@ function getVisibleFilterValues() {
 }
 
 function applyResultFilters(rows) {
-  return rows.filter(row => row.keepVisibleUntilReport || rowPassesExcelFilters(row));
+  return rows.filter(row => rowPassesExcelFilters(row));
 }
 
 function sortResultRows(rows) {
@@ -6641,6 +6643,8 @@ function closeExcelFilterMenu() {
   activeFilterKey = null;
   activeFilterValues = [];
   activeFilterSearch = "";
+  activeFilterSelectedValues = new Set();
+  activeFilterCounts = new Map();
 }
 
 function rebuildExcelFilterMenuList() {
@@ -6650,9 +6654,6 @@ function rebuildExcelFilterMenuList() {
   if (!list || !selectAll || !activeFilterKey) return;
 
   const visibleValues = getVisibleFilterValues();
-  const selected = new Set(
-    Array.isArray(resultFilterState[activeFilterKey]) ? resultFilterState[activeFilterKey] : activeFilterValues
-  );
 
   list.innerHTML = "";
   if (!visibleValues.length) {
@@ -6665,10 +6666,10 @@ function rebuildExcelFilterMenuList() {
       checkbox.type = "checkbox";
       checkbox.className = "excel-value-check";
       checkbox.value = value;
-      checkbox.checked = selected.has(value);
+      checkbox.checked = activeFilterSelectedValues.has(value);
       checkbox.dataset.value = value;
       const span = document.createElement("span");
-      span.textContent = displayFilterValue(value);
+      span.textContent = `${displayFilterValue(value)} (${activeFilterCounts.get(value) || 0})`;
       label.append(checkbox, span);
       list.appendChild(label);
     });
@@ -6684,7 +6685,16 @@ function openExcelFilterMenu(key, button) {
   const menu = $("#excelFilterMenu");
   if (!menu) return;
   activeFilterKey = key;
-  activeFilterValues = getUniqueFilterValues(key);
+  const rowsForOptions = getResultRowsForWebTable().filter(row => rowPassesExcelFilters(row, key));
+  activeFilterCounts = new Map();
+  rowsForOptions.forEach(row => {
+    const value = getResultField(row, key);
+    activeFilterCounts.set(value, (activeFilterCounts.get(value) || 0) + 1);
+  });
+  activeFilterValues = [...activeFilterCounts.keys()].sort((a, b) => compareFilterValues(a, b, "asc"));
+  activeFilterSelectedValues = new Set(
+    Array.isArray(resultFilterState[key]) ? resultFilterState[key] : activeFilterValues
+  );
   activeFilterSearch = "";
 
   menu.innerHTML = `
@@ -6714,8 +6724,7 @@ function openExcelFilterMenu(key, button) {
 
 function applyExcelFilterMenuSelection() {
   if (!activeFilterKey) return;
-  const menu = $("#excelFilterMenu");
-  const selectedValues = [...menu.querySelectorAll(".excel-value-check:checked")].map(input => input.dataset.value ?? input.value);
+  const selectedValues = activeFilterValues.filter(value => activeFilterSelectedValues.has(value));
   const allValues = activeFilterValues;
   if (selectedValues.length === allValues.length) {
     delete resultFilterState[activeFilterKey];
@@ -9703,11 +9712,16 @@ function initEvents() {
       const checked = event.target.checked;
       $all("#manualLogicFilterMenu .manual-logic-value-check").forEach(input => {
         input.checked = checked;
+        if (checked) activeManualLogicFilterSelectedValues.add(input.dataset.value ?? input.value);
+        else activeManualLogicFilterSelectedValues.delete(input.dataset.value ?? input.value);
       });
       event.target.indeterminate = false;
       return;
     }
     if (event.target.classList.contains("manual-logic-value-check")) {
+      const value = event.target.dataset.value ?? event.target.value;
+      if (event.target.checked) activeManualLogicFilterSelectedValues.add(value);
+      else activeManualLogicFilterSelectedValues.delete(value);
       const menu = $("#manualLogicFilterMenu");
       const visibleChecks = [...menu.querySelectorAll(".manual-logic-value-check")];
       const checkedVisible = visibleChecks.filter(item => item.checked);
@@ -9760,11 +9774,16 @@ function initEvents() {
       const checked = event.target.checked;
       $all("#excelFilterMenu .excel-value-check").forEach(input => {
         input.checked = checked;
+        if (checked) activeFilterSelectedValues.add(input.dataset.value ?? input.value);
+        else activeFilterSelectedValues.delete(input.dataset.value ?? input.value);
       });
       event.target.indeterminate = false;
       return;
     }
     if (event.target.classList.contains("excel-value-check")) {
+      const value = event.target.dataset.value ?? event.target.value;
+      if (event.target.checked) activeFilterSelectedValues.add(value);
+      else activeFilterSelectedValues.delete(value);
       const menu = $("#excelFilterMenu");
       const visibleChecks = [...menu.querySelectorAll(".excel-value-check")];
       const checkedVisible = visibleChecks.filter(item => item.checked);
@@ -11070,6 +11089,8 @@ let manualLogicSortState = { key: null, direction: null };
 let activeManualLogicFilterKey = null;
 let activeManualLogicFilterValues = [];
 let activeManualLogicFilterSearch = "";
+let activeManualLogicFilterSelectedValues = new Set();
+let activeManualLogicFilterCounts = new Map();
 
 function getManualLogicComparableRows() {
   const brand = $("#manualLogicBrandSelect")?.value || $("#brandSelect")?.value || "NR";
@@ -11135,6 +11156,8 @@ function closeManualLogicFilterMenu() {
   activeManualLogicFilterKey = null;
   activeManualLogicFilterValues = [];
   activeManualLogicFilterSearch = "";
+  activeManualLogicFilterSelectedValues = new Set();
+  activeManualLogicFilterCounts = new Map();
 }
 
 function rebuildManualLogicFilterMenuList() {
@@ -11144,9 +11167,6 @@ function rebuildManualLogicFilterMenuList() {
   if (!list || !selectAll || !activeManualLogicFilterKey) return;
 
   const visibleValues = getManualLogicVisibleFilterValues();
-  const selected = new Set(
-    Array.isArray(manualLogicFilterState[activeManualLogicFilterKey]) ? manualLogicFilterState[activeManualLogicFilterKey] : activeManualLogicFilterValues
-  );
 
   list.innerHTML = "";
   if (!visibleValues.length) {
@@ -11159,10 +11179,10 @@ function rebuildManualLogicFilterMenuList() {
       checkbox.type = "checkbox";
       checkbox.className = "manual-logic-value-check";
       checkbox.value = value;
-      checkbox.checked = selected.has(value);
+      checkbox.checked = activeManualLogicFilterSelectedValues.has(value);
       checkbox.dataset.value = value;
       const span = document.createElement("span");
-      span.textContent = displayFilterValue(value);
+      span.textContent = `${displayFilterValue(value)} (${activeManualLogicFilterCounts.get(value) || 0})`;
       label.append(checkbox, span);
       list.appendChild(label);
     });
@@ -11178,7 +11198,16 @@ function openManualLogicFilterMenu(key, button) {
   const menu = $("#manualLogicFilterMenu");
   if (!menu) return;
   activeManualLogicFilterKey = key;
-  activeManualLogicFilterValues = getManualLogicUniqueFilterValues(key);
+  const rowsForOptions = getManualLogicComparableRows().filter(row => manualLogicRowPassesFilters(row, key));
+  activeManualLogicFilterCounts = new Map();
+  rowsForOptions.forEach(row => {
+    const value = getManualLogicField(row, key);
+    activeManualLogicFilterCounts.set(value, (activeManualLogicFilterCounts.get(value) || 0) + 1);
+  });
+  activeManualLogicFilterValues = [...activeManualLogicFilterCounts.keys()].sort((a, b) => compareFilterValues(a, b, "asc"));
+  activeManualLogicFilterSelectedValues = new Set(
+    Array.isArray(manualLogicFilterState[key]) ? manualLogicFilterState[key] : activeManualLogicFilterValues
+  );
   activeManualLogicFilterSearch = "";
 
   menu.innerHTML = `
@@ -11208,8 +11237,7 @@ function openManualLogicFilterMenu(key, button) {
 
 function applyManualLogicFilterMenuSelection() {
   if (!activeManualLogicFilterKey) return;
-  const menu = $("#manualLogicFilterMenu");
-  const selectedValues = [...menu.querySelectorAll(".manual-logic-value-check:checked")].map(input => input.dataset.value ?? input.value);
+  const selectedValues = activeManualLogicFilterValues.filter(value => activeManualLogicFilterSelectedValues.has(value));
   const allValues = activeManualLogicFilterValues;
   if (selectedValues.length === allValues.length) {
     delete manualLogicFilterState[activeManualLogicFilterKey];
