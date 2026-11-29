@@ -1,31 +1,30 @@
-# Relay Setting Checker / PROTEKSI PT. PLN UIT JBM — UI v125
+# Relay Setting Checker / PROTEKSI PT. PLN UIT JBM — UI v126
 
-UI v125 menggunakan UI v124 sebagai baseline dan mempertahankan seluruh fitur lama. Perubahan utamanya adalah perbaikan filter tabel hasil Setting dan Logic agar pilihan benar-benar membatasi baris yang tampil, penambahan jumlah pada tiap pilihan filter, dan penjagaan pilihan checkbox saat melakukan pencarian. Build: 30 November 2026.
+UI v126 menggunakan UI v125 sebagai baseline dan mempertahankan seluruh fitur lama. Perubahan utamanya adalah perbaikan pengisian Nilai Acuan pada tabel hasil Pengecekan Setting agar evaluasi tidak berjalan pada setiap ketikan, posisi tabel tidak meloncat ke atas, dan perpindahan isian melalui Enter/Tab menjadi lebih mudah. Build: 30 November 2026.
 
 ## File utama
 
-- `index.html`: file utama UI v125 untuk GitHub Pages.
+- `index.html`: file utama UI v126 untuk GitHub Pages.
 - `README.md`: dokumentasi versi terbaru untuk GitHub.
 - `relay-setting-checker-ui-v120-lengkap.html`: salinan HTML historis v120, tidak diubah.
 - `APPS_SCRIPT_DATABASE_SETTING.gs`: Apps Script v120 untuk migrasi strict GI + Bay + Redundansi, tidak diubah.
-- `supabase-setup.sql`: SQL lengkap Supabase, tidak berubah dan tidak perlu dijalankan ulang untuk v125.
+- `supabase-setup.sql`: SQL lengkap Supabase, tidak berubah dan tidak perlu dijalankan ulang untuk v126.
 - `AUDIT_LENGKAP_UI_V120.md`: hasil audit historis v120, tidak diubah.
 
-## Perubahan v125
+## Perubahan v126
 
-1. Filter hasil Pengecekan Setting sekarang hanya menampilkan baris yang sesuai pilihan; penanda sementara hasil Isi Otomatis Uji Coba tidak lagi melewati filter yang aktif.
-2. Pilihan pada setiap popup filter kolom Setting (Group Setting, Setting Title, Kategori, Status) menampilkan jumlah baris, misalnya `Sesuai (130)`.
-3. Pilihan pada popup filter kolom Logic (Logic Acuan, Evaluasi Logic, Rekomendasi) juga menampilkan jumlah baris masing-masing.
-4. Jumlah pilihan dihitung dari data hasil pengecekan setelah filter kolom lain diterapkan, tetapi mengabaikan filter pada kolom yang sedang dibuka. Nilai kosong ditampilkan sebagai `(Kosong)` beserta jumlahnya.
-5. Pencarian dalam popup tetap mempertahankan centang yang tidak sedang terlihat. **Pilih Semua** berlaku pada pilihan yang tampil dalam pencarian. Pilihan dalam satu kolom bersifat ATAU; antar kolom bersifat DAN.
-6. Filter/sort di kedua tabel tetap dapat digunakan; tidak ada perubahan pada rumus evaluasi, Isi Otomatis Uji Coba, penyimpanan, autentikasi Admin/Level 1, struktur tabel, atau BA PDF.
-7. Sintaks JavaScript, ID HTML, dan pengujian filter di Chromium dengan data simulasi lulus. Pengujian browser melalui GitHub Pages, Generate BA PDF aktual, serta login/simpan Supabase produksi belum dilakukan.
+1. Pengisian Nilai Acuan pada kategori **Nilai Perhitungan** di tabel hasil Setting tidak lagi memproses evaluasi atau menulis ke localStorage pada setiap angka yang diketik.
+2. Menekan **Enter** atau **Tab** menyelesaikan pengisian, menghitung hasil, lalu mengaktifkan kotak Nilai Acuan berikutnya yang tampil pada tabel. Fokus tidak memaksa tabel bergulir ke atas; **Shift+Tab** tetap mengikuti navigasi browser.
+3. Klik di luar kotak Nilai Acuan juga menyelesaikan pengisian. Status, Selisih, rekomendasi, justifikasi, warna baris, dan ringkasan statistik diperbarui setelah pengisian selesai.
+4. Pembaruan biasa dilakukan pada baris terkait tanpa membuat ulang seluruh tabel. Jika status baru tidak lagi cocok dengan filter aktif atau memengaruhi urutan sort Status, tabel disegarkan dengan menjaga posisi gulir selama masih memungkinkan.
+5. Filter Setting dan Logic dari v125, rumus evaluasi, Isi Otomatis Uji Coba, penyimpanan database, autentikasi Admin/Level 1, serta BA PDF tetap dipertahankan.
+6. Sintaks JavaScript, keunikan ID HTML, pengujian interaksi Enter/Tab/klik di luar di Chromium terisolasi, dan regresi filter Setting/Logic lulus. Pengujian melalui server lokal terhalang pembatasan lingkungan; Generate BA PDF aktual, login/simpan Supabase produksi, dan GitHub Pages belum diuji.
 
 ## Deployment
 
 ### GitHub Pages
 
-Ganti `index.html` dan `README.md` di root branch `main` (atau branch aktif GitHub Pages), lalu commit kedua file. Pastikan deployment berhasil melalui **Settings → Pages**, buka URL aplikasi dengan `?v=125`, dan lakukan `Ctrl + F5`. Uji filter Setting dan Logic serta opsi dengan jumlah baris. Jika ada masalah, pulihkan kedua file dari commit v124.
+Ganti `index.html` dan `README.md` di root branch `main` (atau branch aktif GitHub Pages), lalu commit kedua file. Pastikan deployment berhasil melalui **Settings → Pages**, buka URL aplikasi dengan `?v=126`, dan lakukan `Ctrl + F5`. Uji input Nilai Acuan pada baris tengah tabel: ketik beberapa digit, tekan Enter/Tab, lalu coba klik di luar input; pastikan scroll tidak meloncat. Jika ada masalah, pulihkan kedua file dari commit v125.
 
 ### Google Apps Script
 
@@ -33,4 +32,4 @@ Ganti `index.html` dan `README.md` di root branch `main` (atau branch aktif GitH
 
 ### Supabase
 
-**Tidak perlu perubahan.** Jangan menjalankan ulang `supabase-setup.sql` atau mengubah schema, RLS, Auth, dan data server. Jika kelak menguji penyimpanan, gunakan user Supabase Admin asli; bypass admin bukan bukti keberhasilan simpan.
+**Tidak perlu perubahan.** Jangan menjalankan ulang `supabase-setup.sql` atau mengubah schema, RLS, Auth, dan data server. Jika menguji penyimpanan, gunakan user Supabase Admin asli; bypass admin bukan bukti keberhasilan simpan.
