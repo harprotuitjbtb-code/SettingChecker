@@ -1,49 +1,35 @@
-# Relay Setting Checker / PROTEKSI PT. PLN UIT JBM — UI v120
+# Relay Setting Checker / PROTEKSI PT. PLN UIT JBM — UI v124
 
-UI v120 menggunakan UI v119 sebagai baseline dan mempertahankan seluruh fitur lama. Perubahan utamanya adalah penambahan identitas Jenis Relai dan Redundansi Relai, serta pencocokan migrasi database berdasarkan tiga kolom terpisah: Gardu Induk, Bay, dan Redundansi.
+UI v124 menggunakan UI v123 sebagai baseline dan mempertahankan seluruh fitur lama. Perubahan utamanya adalah penyederhanaan Isi Otomatis Uji Coba: Nilai Acuan kategori Nilai Perhitungan mengikuti Nilai Setting dan gambar Logic Terimplementasi mengikuti Logic Acuan agar hasilnya Sesuai/Sesuai Persis. Build: 30 November 2026.
 
 ## File utama
 
-- `index.html`: file utama untuk GitHub Pages.
-- `relay-setting-checker-ui-v120-lengkap.html`: salinan identik HTML lengkap.
-- `APPS_SCRIPT_DATABASE_SETTING.gs`: Apps Script v120 untuk migrasi strict GI + Bay + Redundansi.
-- `supabase-setup.sql`: SQL lengkap Supabase, tidak berubah dan tidak perlu dijalankan ulang untuk v120.
-- `AUDIT_LENGKAP_UI_V120.md`: hasil audit syntax dan fungsi kritis.
+- `index.html`: file utama UI v124 untuk GitHub Pages.
+- `README.md`: dokumentasi versi terbaru untuk GitHub.
+- `relay-setting-checker-ui-v120-lengkap.html`: salinan HTML historis v120, tidak diubah.
+- `APPS_SCRIPT_DATABASE_SETTING.gs`: Apps Script v120 untuk migrasi strict GI + Bay + Redundansi, tidak diubah.
+- `supabase-setup.sql`: SQL lengkap Supabase, tidak berubah dan tidak perlu dijalankan ulang untuk v124.
+- `AUDIT_LENGKAP_UI_V120.md`: hasil audit historis v120, tidak diubah.
 
-## Perubahan v120
+## Perubahan v124
 
-1. Isian baru pada Pengecekan Setting dan Logic:
-   - Jenis Relai;
-   - Redundansi Relai: `-`, `LPA`, atau `LPB`.
-2. Pilihan awal Jenis Relai: LCD, Distance, Differential, dan OCR.
-3. Admin dapat menambah, mengubah, dan menghapus Jenis Relai di Pengaturan Menu.
-4. Jenis Relai dan Redundansi disimpan dalam persistensi pemeriksaan dan Riwayat Pemeriksaan.
-5. PDF menampilkan Jenis Relai dan Redundansi di atas Merk Relai.
-6. PDF tanpa redundansi tetap menampilkan `Redundansi Relai : -`.
-7. Nama file PDF memakai suffix ` LPA` atau ` LPB` tanpa tanda hubung tambahan.
-8. Migrasi database mencocokkan tiga kolom terpisah secara strict:
-   - Gardu Induk;
-   - Bay;
-   - Redundansi.
-9. Posisi ketiga kolom diatur menggunakan huruf kolom Google Sheets, misalnya `D`, `F`, dan `H`.
-10. Untuk relai tanpa redundansi, cell kolom Redundansi pada database harus kosong.
-11. Tidak ada fallback antara LPA, LPB, dan baris tanpa redundansi.
-12. Klasifikasi Number/Text/Empty dan Pengali Migrasi Database dari UI v119 tetap dipertahankan.
+1. Tombol **Isi Otomatis Uji Coba Setting** menyamakan **Nilai Acuan** dengan **Nilai Setting** pada kategori **Nilai Perhitungan** yang memiliki nilai aktual, sehingga statusnya **Sesuai** tanpa rekomendasi atau justifikasi.
+2. Untuk baris Setting lainnya yang masih memerlukan evaluasi, pengisian variasi rekomendasi dan justifikasi tetap dipertahankan. Baris yang sudah **Sesuai** tidak diubah.
+3. Tombol **Isi Otomatis Uji Coba Logic** menyalin gambar **Logic Acuan** ke **Logic Terimplementasi** dan memberi evaluasi **Sesuai Persis**, tanpa rekomendasi atau justifikasi.
+4. Jika Nilai Setting atau gambar Logic Acuan belum tersedia, sistem tidak membuat nilai/gambar pengganti dan menampilkan pemberitahuan bahwa pengisian belum lengkap.
+5. Fitur uji coba tetap memakai sakelar Pengaturan Menu; tidak otomatis menyimpan hasil simulasi ke database server. Perbandingan Setting, validasi Logic, layout BA PDF, autentikasi, dan Supabase tidak berubah.
+6. Pemeriksaan sintaks JavaScript, ID HTML, dan pengujian browser terisolasi untuk pengisian Setting/Logic lulus. Generate PDF aktual dan penyimpanan Supabase produksi belum diuji.
 
 ## Deployment
 
 ### GitHub Pages
 
-Ganti `index.html` di root branch `main`, tunggu deployment selesai, lalu buka URL dengan `?v=120` dan lakukan `Ctrl + F5`.
+Ganti `index.html` dan `README.md` di root branch `main` (atau branch aktif GitHub Pages), kemudian commit kedua file. Periksa deployment pada **Settings → Pages**, buka URL dengan `?v=124`, lalu lakukan `Ctrl + F5`. Verifikasi statistik dan hasil Generate BA. Jika bermasalah, pulihkan kedua file dari commit v123.
 
 ### Google Apps Script
 
-Apps Script wajib diperbarui dan di-deploy ulang melalui:
-
-`Deploy → Manage deployments → pilih Web App aktif → Edit → New version → Deploy`
-
-Edit deployment lama agar URL `/exec` tetap sama.
+**Tidak perlu perubahan.** Jangan mengganti file `.gs` atau melakukan redeploy Web App karena pembaruan ini hanya pada HTML. URL `/exec` tetap digunakan.
 
 ### Supabase
 
-Tidak perlu menjalankan ulang `supabase-setup.sql`. Data Jenis Relai dan posisi kolom database tersimpan di payload `app_settings` yang sudah tersedia.
+**Tidak perlu perubahan.** Jangan menjalankan ulang `supabase-setup.sql` atau mengubah schema, RLS, Auth, dan data server. Verifikasi penyimpanan server hanya dengan user Supabase Admin asli; bypass admin bukan bukti keberhasilan simpan.
