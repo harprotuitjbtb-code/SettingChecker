@@ -2820,7 +2820,7 @@ main #upload .setting-check-summary {
   <script>
   (function () {
     "use strict";
-    const BUILD = "UI v123 | Build 2026.11.21";
+    const BUILD = "UI v124 | Build 2026.11.30";
     const AUTH_KEY = "relayChecker.authSession.v1";
     let busyUntil = 0;
 
@@ -6776,14 +6776,26 @@ function autoFillSettingTestData() {
 
   syncCalculationRowsIntoResults();
   ensureResultIds();
-  const issueRows = getResultRowsForWebTable().filter(row => isSettingIssueStatus(row.status));
-  if (!issueRows.length) {
-    showToast("Tidak ada baris pengecekan setting yang memerlukan rekomendasi.");
+  const visibleRows = getResultRowsForWebTable();
+  const calculationIds = new Set(visibleRows
+    .filter(row => isCalculationSettingRow(row) && normalize(row.actual) !== "")
+    .map(row => row.id));
+  const issueRows = visibleRows.filter(row => !isCalculationSettingRow(row) && isSettingIssueStatus(row.status));
+  if (!calculationIds.size && !issueRows.length) {
+    showToast("Tidak ada baris pengecekan setting yang dapat diisi otomatis.");
     return;
   }
 
   const issueOrder = new Map(issueRows.map((row, index) => [row.id, index]));
   lastResults = lastResults.map(row => {
+    if (calculationIds.has(row.id)) {
+      return {
+        ...recalculateCalculationSettingRow(row, row.actual),
+        recommendation: "",
+        justification: "",
+        keepVisibleUntilReport: true
+      };
+    }
     if (!issueOrder.has(row.id)) return row;
     const variant = SETTING_TEST_FILL_VARIANTS[issueOrder.get(row.id) % SETTING_TEST_FILL_VARIANTS.length];
     return {
@@ -6802,8 +6814,8 @@ function autoFillSettingTestData() {
   const remaining = getResultRowsForWebTable().filter(row => isSettingIssueStatus(row.status) &&
     (isBlankRecommendation(row.recommendation) || (isSettingJustificationRequired(row) && !isValidJustification(row.justification || "")))).length;
   showToast(remaining
-    ? `${issueRows.length - remaining} baris setting terisi; ${remaining} baris masih memerlukan pengisian.`
-    : `${issueRows.length} baris setting diisi otomatis dengan ${SETTING_TEST_FILL_VARIANTS.length} variasi skenario uji coba.`);
+    ? `${calculationIds.size} baris Nilai Perhitungan menjadi Sesuai, ${issueRows.length} baris lain diisi; ${remaining} baris masih memerlukan pengisian (periksa Nilai Setting yang kosong).`
+    : `${calculationIds.size} baris Nilai Perhitungan menjadi Sesuai; ${issueRows.length} baris lainnya diisi otomatis.`);
 }
 
 function clearSettingMissingField(id, fieldName, value) {
@@ -8926,8 +8938,8 @@ function getButtonTooltip(button) {
     processBtn: "Memulai proses pengecekan setting dari file Excel yang sudah dipilih. Pengisian tabel pengecekan setting akan direset setelah dikonfirmasi.",
     exportCsvBtn: "Mengunduh seluruh hasil pengecekan setting dalam format CSV.",
     exportMismatchCsvBtn: "Mengunduh hasil pengecekan setting yang berstatus Tidak Sesuai dalam format CSV.",
-    autoFillSettingTestBtn: "Mengisi otomatis rekomendasi dan justifikasi setting dengan variasi skenario uji coba.",
-    autoFillLogicTestBtn: "Mengisi otomatis logic terimplementasi, evaluasi, rekomendasi, dan justifikasi dengan variasi skenario uji coba.",
+    autoFillSettingTestBtn: "Menyamakan Nilai Acuan dengan Nilai Setting pada kategori Nilai Perhitungan dan mengisi rekomendasi untuk baris lain yang perlu evaluasi. Khusus uji coba.",
+    autoFillLogicTestBtn: "Menyalin gambar Logic Acuan ke Logic Terimplementasi dan memilih Sesuai Persis bila gambar acuan tersedia. Khusus uji coba.",
     resetSettingCheckBtn: "Menampilkan konfirmasi lalu menghapus file Excel, hasil pengecekan setting, justifikasi, rekomendasi, dan filter/sort header setting.",
     resetLogicCheckBtn: "Menampilkan konfirmasi lalu mereset logic terimplementasi, evaluasi, justifikasi, rekomendasi, dan filter/sort header logic.",
     saveSettingDatabaseBtn: "Memigrasikan nilai setting dari file Excel ke Google Sheets database. Pengali Migrasi Database hanya diterapkan pada proses ini.",
@@ -11290,20 +11302,15 @@ function autoFillLogicTestData() {
     return;
   }
 
-  rows.forEach(({ ref, index }) => {
-    const variant = LOGIC_TEST_FILL_VARIANTS[index % LOGIC_TEST_FILL_VARIANTS.length];
-    const imageDataUrl = variant.logicUnavailable
-      ? ""
-      : (variant.useReferenceImage && ref.imageDataUrl
-        ? ref.imageDataUrl
-        : buildTestLogicImageDataUrl(ref, index, variant.label));
+  rows.forEach(({ ref }) => {
+    const imageDataUrl = normalize(ref.imageDataUrl || "");
     setManualLogicRowDraft(ref.id, {
       checkImageDataUrl: imageDataUrl,
-      checkImageName: variant.logicUnavailable ? "" : `simulasi-logic-terimplementasi-${index + 1}.svg`,
-      logicUnavailable: variant.logicUnavailable,
-      evaluation: variant.evaluation,
-      changeNeed: variant.changeNeed,
-      justification: variant.justification
+      checkImageName: imageDataUrl ? (ref.imageName || "Gambar Logic Acuan (uji coba)") : "",
+      logicUnavailable: false,
+      evaluation: imageDataUrl ? "Sesuai Persis" : "",
+      changeNeed: "",
+      justification: ""
     });
   });
 
@@ -11314,11 +11321,9 @@ function autoFillLogicTestData() {
   renderDashboardStats();
   const remaining = getManualLogicComparableRows().filter(({ draft }) => !isManualLogicRowComplete(draft)).length;
   showToast(remaining
-    ? `${rows.length - remaining} baris logic terisi; ${remaining} baris masih memerlukan pengisian.`
-    : `${rows.length} baris logic diisi otomatis dengan ${LOGIC_TEST_FILL_VARIANTS.length} variasi kombinasi uji coba.`);
+    ? `${rows.length - remaining} logic menjadi Sesuai Persis; ${remaining} logic belum memiliki gambar acuan dan perlu dilengkapi.`
+    : `${rows.length} logic diisi otomatis dari gambar acuan dengan evaluasi Sesuai Persis.`);
 }
-
-
 
 function isManualLogicRowComplete(draft) {
   const evaluation = normalize(draft.evaluation || "");
