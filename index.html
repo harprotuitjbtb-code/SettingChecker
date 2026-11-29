@@ -2820,7 +2820,7 @@ main #upload .setting-check-summary {
   <script>
   (function () {
     "use strict";
-    const BUILD = "UI v125 | Build 2026.11.30";
+    const BUILD = "UI v126 | Build 2026.11.30";
     const AUTH_KEY = "relayChecker.authSession.v1";
     let busyUntil = 0;
 
@@ -9964,52 +9964,92 @@ function initEvents() {
     }
   });
 
-  $("#resultTable")?.addEventListener("input", event => {
-    const manualExpectedInput = event.target.closest("[data-manual-calculation-expected-id]");
-    if (manualExpectedInput) {
-      const id = manualExpectedInput.dataset.manualCalculationExpectedId;
-      let updatedRow = null;
-      lastResults = lastResults.map(row => {
-        if (row.id !== id) return row;
-        updatedRow = recalculateCalculationSettingRow(row, manualExpectedInput.value);
-        return updatedRow;
-      });
-      saveJson(STORAGE_KEYS.lastResults, lastResults);
+  // Nilai Acuan manual dievaluasi hanya setelah pengisian selesai (Enter, Tab, atau blur).
+  function commitManualCalculationExpected(input) {
+    const id = input?.dataset.manualCalculationExpectedId;
+    const currentRow = lastResults.find(row => row.id === id);
+    if (!currentRow || normalize(input.value) === normalize(currentRow.expected)) return;
 
-      if (updatedRow) {
-        const rowEl = manualExpectedInput.closest("tr");
-        const diffCell = rowEl?.querySelector(`[data-result-diff-id="${CSS.escape(id)}"]`);
-        const statusBadge = rowEl?.querySelector(`[data-result-status-id="${CSS.escape(id)}"]`);
-        const recommendationCell = rowEl?.querySelector(`[data-result-recommendation-cell-id="${CSS.escape(id)}"]`);
-
-        if (diffCell) diffCell.textContent = updatedRow.diff || "";
-        if (statusBadge) {
-          statusBadge.textContent = updatedRow.status || "";
-          statusBadge.className = `status-badge ${statusClass(updatedRow.status)}`;
-        }
-        if (updatedRow.status === "Sesuai") {
-          invalidSettingFields.delete(id);
-          lastResults = lastResults.map(row => row.id === id ? { ...row, justification: "", recommendation: "", keepVisibleUntilReport: true } : row);
-          saveJson(STORAGE_KEYS.lastResults, lastResults);
-          saveInspectionPageState();
-          renderResults();
-          renderResultSummary();
-          return;
-        } else {
-          lastResults = lastResults.map(row => row.id === id ? { ...row, keepVisibleUntilReport: false } : row);
-          saveJson(STORAGE_KEYS.lastResults, lastResults);
-        }
-        if (recommendationCell) {
-          const missing = invalidSettingFields.get(id) || {};
-          recommendationCell.innerHTML = renderSettingRecommendationCellContent(updatedRow, missing);
-          recommendationCell.classList.toggle("required-missing-cell", !!missing.recommendation && updatedRow.status !== "Sesuai");
-        }
-        rowEl.className = getSettingRowColorClass(updatedRow);
-        renderResultSummary();
-      }
-      return;
+    const updated = recalculateCalculationSettingRow(currentRow, input.value);
+    updated.keepVisibleUntilReport = updated.status === "Sesuai";
+    if (updated.status === "Sesuai") {
+      updated.recommendation = "";
+      updated.justification = "";
+      invalidSettingFields.delete(id);
     }
+    lastResults = lastResults.map(row => row.id === id ? updated : row);
+    saveJson(STORAGE_KEYS.lastResults, lastResults);
+    saveInspectionPageState();
+    input.value = updated.expected;
 
+    const scrollBox = $("#resultTable")?.closest(".result-table-wrap");
+    const top = scrollBox?.scrollTop ?? 0;
+    const left = scrollBox?.scrollLeft ?? 0;
+    // Jika baris keluar dari filter Status atau berubah posisi karena sort Status,
+    // render ulang seperlunya sambil menjaga posisi gulir tabel.
+    if (!rowPassesExcelFilters(updated) || (resultSortState.key === "status" && resultSortState.direction && currentRow.status !== updated.status)) {
+      renderResults();
+    } else {
+      const rowEl = input.closest("tr");
+      const diffCell = rowEl?.querySelector(`[data-result-diff-id="${CSS.escape(id)}"]`);
+      const statusBadge = rowEl?.querySelector(`[data-result-status-id="${CSS.escape(id)}"]`);
+      const recommendationCell = rowEl?.querySelector(`[data-result-recommendation-cell-id="${CSS.escape(id)}"]`);
+      const justificationCell = rowEl?.querySelector(`[data-result-justification-cell-id="${CSS.escape(id)}"]`);
+      const missing = updated.status === "Sesuai" ? {} : (invalidSettingFields.get(id) || {});
+
+      if (diffCell) diffCell.textContent = updated.diff || "";
+      if (statusBadge) {
+        statusBadge.textContent = updated.status || "";
+        statusBadge.className = `status-badge ${statusClass(updated.status)}`;
+      }
+      if (recommendationCell) {
+        recommendationCell.innerHTML = renderSettingRecommendationCellContent(updated, missing);
+        recommendationCell.classList.toggle("required-missing-cell", !!missing.recommendation);
+      }
+      if (justificationCell) {
+        const justificationInput = justificationCell.querySelector("[data-justification-id]");
+        const required = isSettingJustificationRequired(updated);
+        if (justificationInput) {
+          justificationInput.disabled = !required;
+          justificationInput.value = required ? (updated.justification || "") : "";
+          justificationInput.placeholder = required ? "Isi justifikasi minimal 10 karakter..." : "";
+        }
+        setRequiredDomState(justificationCell, required && !!missing.justification, "Perlu diisi minimal 10 karakter");
+      }
+      if (rowEl) rowEl.className = getSettingRowColorClass(updated);
+    }
+    renderResultSummary();
+    if (scrollBox) {
+      scrollBox.scrollTop = top;
+      scrollBox.scrollLeft = left;
+    }
+  }
+
+  $("#resultTable")?.addEventListener("keydown", event => {
+    const input = event.target.closest("[data-manual-calculation-expected-id]");
+    if (!input || event.isComposing || !["Enter", "Tab"].includes(event.key) || event.shiftKey) return;
+    event.preventDefault();
+    const inputs = [...$("#resultTable").querySelectorAll("tbody [data-manual-calculation-expected-id]")];
+    const nextId = inputs[inputs.indexOf(input) + 1]?.dataset.manualCalculationExpectedId;
+    const scrollBox = input.closest(".result-table-wrap");
+    const top = scrollBox?.scrollTop ?? 0;
+    const left = scrollBox?.scrollLeft ?? 0;
+    commitManualCalculationExpected(input);
+    const nextInput = nextId && [...$("#resultTable").querySelectorAll("tbody [data-manual-calculation-expected-id]")]
+      .find(item => item.dataset.manualCalculationExpectedId === nextId);
+    if (nextInput) {
+      nextInput.focus({ preventScroll: true });
+      nextInput.select();
+    } else if (input.isConnected) {
+      input.blur();
+    }
+    if (scrollBox) {
+      scrollBox.scrollTop = top;
+      scrollBox.scrollLeft = left;
+    }
+  });
+
+  $("#resultTable")?.addEventListener("input", event => {
     const input = event.target.closest("[data-justification-id]");
     if (!input) return;
     const id = input.dataset.justificationId;
@@ -10026,6 +10066,11 @@ function initEvents() {
   });
 
   $("#resultTable")?.addEventListener("change", event => {
+    const manualExpectedInput = event.target.closest("[data-manual-calculation-expected-id]");
+    if (manualExpectedInput) {
+      commitManualCalculationExpected(manualExpectedInput);
+      return;
+    }
     const select = event.target.closest("[data-setting-recommendation-id]");
     if (!select) return;
     const id = select.dataset.settingRecommendationId;
